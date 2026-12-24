@@ -1,4 +1,72 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const gltfLoader = new GLTFLoader();
+
+/**
+ * Loads a Blender-exported .glb car model and binds our real-time
+ * Dirt / Foam / Water / SiO2 Ceramic Coating shader to its body, glass, and trim meshes.
+ */
+export async function loadBlenderCarModel(url, washUniforms, dims, name, id, fallbackBuilder) {
+  try {
+    const gltf = await gltfLoader.loadAsync(url);
+    const root = gltf.scene;
+    const wheels = [];
+    const processedMats = new Set();
+
+    root.traverse((node) => {
+      if (/^Wheel_(FL|FR|RL|RR)$/.test(node.name)) {
+        wheels.push(node);
+      }
+      if (!node.isMesh) return;
+      node.castShadow = true;
+      node.receiveShadow = true;
+
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      mats.forEach((origMat, idx) => {
+        if (!origMat) return;
+        const mName = origMat.name || '';
+        const isWashable =
+          mName.startsWith('CarPaint_') ||
+          mName.startsWith('CarGlass_Tint') ||
+          mName.startsWith('CarTrim_');
+
+        if (isWashable) {
+          if (!processedMats.has(origMat)) {
+            // Convert or tune as high-gloss MeshPhysicalMaterial for showroom black reflections
+            const phys = new THREE.MeshPhysicalMaterial({
+              color: mName.startsWith('CarPaint_') ? 0x050608 : (mName.startsWith('CarGlass_') ? 0x070c12 : 0x090b0f),
+              metalness: mName.startsWith('CarPaint_') ? 0.85 : (mName.startsWith('CarGlass_') ? 0.16 : 0.52),
+              roughness: mName.startsWith('CarPaint_') ? 0.05 : (mName.startsWith('CarGlass_') ? 0.035 : 0.14),
+              clearcoat: 1.0,
+              clearcoatRoughness: mName.startsWith('CarTrim_') ? 0.07 : 0.02,
+              reflectivity: 1.0,
+              envMapIntensity: mName.startsWith('CarGlass_') ? 1.85 : 1.65,
+              transparent: mName.startsWith('CarGlass_'),
+              opacity: mName.startsWith('CarGlass_') ? 0.82 : 1.0
+            });
+            attachWashShader(phys, washUniforms);
+            origMat._washReplacement = phys;
+            processedMats.add(origMat);
+          }
+          if (Array.isArray(node.material)) node.material[idx] = origMat._washReplacement;
+          else node.material = origMat._washReplacement;
+        } else if (mName.startsWith('CarGlass_Engine')) {
+          origMat.transparent = true;
+          origMat.opacity = 0.4;
+          origMat.roughness = 0.04;
+        }
+      });
+    });
+
+    const carGroup = new THREE.Group();
+    carGroup.add(root);
+    return { group: carGroup, dims: dims.clone(), wheels, name, id, fromBlender: true };
+  } catch (err) {
+    console.warn(`Could not load Blender GLB (${url}), falling back to procedural model:`, err);
+    return fallbackBuilder(washUniforms);
+  }
+}
 
 /**
  * Attaches the custom real-time Dirt / Soap Foam / Water Beads / SiO2 Ceramic Coating

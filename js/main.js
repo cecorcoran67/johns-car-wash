@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createEnvironmentMap } from './textures.js';
 import { buildGarageEnvironment } from './garage.js';
-import { buildCadillacCTS, buildCorvetteStingray } from './cars.js';
+import { buildCadillacCTS, buildCorvetteStingray, loadBlenderCarModel } from './cars.js';
 import { CarWashState, WashToolsVisuals } from './washSystem.js';
 import { WashAudio } from './audio.js';
 
@@ -158,16 +158,22 @@ loadingBar.style.width = '55%';
 // =========================================================
 const garage = buildGarageEnvironment(scene);
 
-// Create wash states + 3D models for both cars
-const ctsWash = new CarWashState(new THREE.Vector3(1.92, 1.44, 4.92), true);
-const ctsCar = buildCadillacCTS(ctsWash.uniforms);
+// Create wash states + load Blender GLB 3D models for both cars
+const ctsDims = new THREE.Vector3(1.94, 1.44, 4.92);
+const stingrayDims = new THREE.Vector3(1.98, 1.24, 4.66);
+const ctsWash = new CarWashState(ctsDims, true);
+const stingrayWash = new CarWashState(stingrayDims, true);
+
+const [ctsCar, stingrayCar] = await Promise.all([
+  loadBlenderCarModel('./assets/models/cadillac_cts.glb', ctsWash.uniforms, ctsDims, '2025 Cadillac CTS', 'cts', buildCadillacCTS),
+  loadBlenderCarModel('./assets/models/corvette_stingray.glb', stingrayWash.uniforms, stingrayDims, '2020 Corvette Stingray', 'stingray', buildCorvetteStingray)
+]);
+
 ctsCar.wash = ctsWash;
 ctsCar.group.position.copy(DRIVEWAY_POS);
 ctsCar.group.rotation.y = 0.06;
 scene.add(ctsCar.group);
 
-const stingrayWash = new CarWashState(new THREE.Vector3(1.98, 1.24, 4.66), true);
-const stingrayCar = buildCorvetteStingray(stingrayWash.uniforms);
 stingrayCar.wash = stingrayWash;
 stingrayCar.group.position.copy(STINGRAY_GARAGE_PARK_POS);
 stingrayCar.group.rotation.y = 0;
