@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d1117" />
+  <title>John's Home Car Wash — 3D Detailing</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Loading Overlay -->
+  <div id="loading-screen" class="overlay active">
+    <div class="loading-card">
+      <div class="brand-badge">HOME DETAILING STUDIO</div>
+      <h1>John's Car Wash</h1>
+      <p class="loading-sub">Preparing driveway, garage &amp; showroom paint...</p>
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill" class="loading-bar-fill"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top HUD -->
+  <header id="top-hud" class="hud-top hidden">
+    <div class="hud-left">
+      <button id="btn-garage" class="pill-btn primary-pill" aria-label="Select Car">
+        <span class="level-chip" id="hud-level">LVL 1</span>
+        <span class="car-label" id="hud-car-name">2025 Cadillac CTS</span>
+        <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+
+    <div class="hud-right">
+      <button id="btn-mode" class="icon-btn" title="Toggle Wash / Orbit Camera" aria-label="Toggle Camera Mode">
+        <svg id="icon-mode-wash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 2v4M4.93 4.93l2.83 2.83M2 12h4M19.07 4.93l-2.83 2.83M22 12h-4"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        <svg id="icon-mode-orbit" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M3 12h18M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18"/>
+        </svg>
+        <span class="icon-label" id="mode-label">Wash</span>
+      </button>
+      <button id="btn-audio" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">
+        <svg id="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <line x1="23" y1="9" x2="17" y2="15"/>
+          <line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Stage & Progress Bar -->
+  <section id="progress-panel" class="progress-panel hidden">
+    <div class="progress-header">
+      <span class="progress-title">Car Cleaning Progress</span>
+      <strong id="pct-overall" class="progress-overall">0%</strong>
+    </div>
+    <div class="progress-track">
+      <div id="progress-fill" class="progress-fill"></div>
+    </div>
+    <div class="stage-row">
+      <div class="stage-step active" data-stage="foam">
+        <span class="step-dot">1</span>
+        <span class="step-text">Foam <strong id="pct-foam">0%</strong></span>
+      </div>
+      <div class="stage-step" data-stage="rinse">
+        <span class="step-dot">2</span>
+        <span class="step-text">Rinse <strong id="pct-rinse">0%</strong></span>
+      </div>
+      <div class="stage-step" data-stage="dry">
+        <span class="step-dot">3</span>
+        <span class="step-text">Dry <strong id="pct-dry">0%</strong></span>
+      </div>
+      <div class="stage-step" data-stage="ceramic">
+        <span class="step-dot">4</span>
+        <span class="step-text">Ceramic <strong id="pct-ceramic">0%</strong></span>
+      </div>
+    </div>
+    <div id="stage-hint" class="stage-hint">Touch &amp; drag on the car to spray snow foam</div>
+  </section>
+
+  <!-- Quick Camera Angles (Right/Bottom-above-dock) -->
+  <div id="cam-presets" class="cam-presets hidden">
+    <button class="cam-chip active" data-cam="hero">3/4</button>
+    <button class="cam-chip" data-cam="front">Front</button>
+    <button class="cam-chip" data-cam="side">Side</button>
+    <button class="cam-chip" data-cam="rear">Rear</button>
+    <button class="cam-chip" data-cam="top">Roof</button>
+    <button class="cam-chip" data-cam="garage">Garage</button>
+  </div>
+
+  <!-- Bottom Tool Dock -->
+  <nav id="tool-dock" class="tool-dock hidden" aria-label="Wash Tools">
+    <button class="tool-btn active" data-tool="foam">
+      <div class="tool-icon foam-accent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <circle cx="8" cy="14" r="3.2"/>
+          <circle cx="14.5" cy="15.5" r="2.7"/>
+          <circle cx="12.5" cy="9.5" r="3.6"/>
+          <circle cx="17.5" cy="10.5" r="2"/>
+          <circle cx="6.5" cy="8.5" r="1.8"/>
+        </svg>
+      </div>
+      <span class="tool-name">Foam Soap</span>
+    </button>
+
+    <button class="tool-btn" data-tool="washer">
+      <div class="tool-icon washer-accent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M3 16l6-6 3 3-6 6H3v-3z"/>
+          <path d="M12 7l3-3"/>
+          <path d="M15 4l5-1M16 7l5 1M14 10l4 3" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="tool-name">Pressure Wash</span>
+    </button>
+
+    <button class="tool-btn" data-tool="towel">
+      <div class="tool-icon towel-accent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M4 7c0-1.66 1.34-3 3-3h10c1.66 0 3 1.34 3 3v10c0 1.66-1.34 3-3 3H7c-1.66 0-3-1.34-3-3V7z"/>
+          <path d="M8 9h8M8 12.5h8M8 16h5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="tool-name">Hand Dry</span>
+    </button>
+
+    <button class="tool-btn" data-tool="air">
+      <div class="tool-icon air-accent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M3 8h11a3 3 0 1 0-3-3" stroke-linecap="round"/>
+          <path d="M3 12h15a2.5 2.5 0 1 1-2.5 2.5" stroke-linecap="round"/>
+          <path d="M3 16h8a2.5 2.5 0 1 1-2.5 2.5" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <span class="tool-name">Air Dry</span>
+    </button>
+
+    <button class="tool-btn" data-tool="ceramic">
+      <div class="tool-icon ceramic-accent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M12 2.5l2.4 5.2 5.6 2.3-5.6 2.3L12 17.5l-2.4-5.2L4 10l5.6-2.3L12 2.5z" stroke-linejoin="round"/>
+          <path d="M18.5 16l1 2.2 2.2 1-2.2 1-1 2.2-1-2.2-2.2-1 2.2-1 1-2.2z" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <span class="tool-name">Ceramic</span>
+    </button>
+  </nav>
+
+  <!-- Touch Spray Indicator Reticle -->
+  <div id="reticle" class="reticle hidden"></div>
+
+  <!-- Car Selector / Garage Modal -->
+  <div id="garage-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="garage-title">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div>
+          <span class="modal-eyebrow">GARAGE &amp; DRIVEWAY</span>
+          <h2 id="garage-title">Select Vehicle to Wash</h2>
+        </div>
+        <button id="btn-close-garage" class="close-btn" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="car-grid">
+        <div class="car-card selected" data-car="cts" id="card-cts">
+          <div class="car-card-top">
+            <span class="car-tier">LEVEL 1 &bull; STARTER</span>
+            <span class="car-status unlocked" id="status-cts">ON DRIVEWAY</span>
+          </div>
+          <h3>2025 Cadillac CTS</h3>
+          <p class="car-spec">Obsidian Black Metallic &bull; Luxury Sport Sedan</p>
+          <div class="car-meta">
+            <span>Status: <strong id="meta-cts">Ready to Wash</strong></span>
+          </div>
+          <button class="select-car-btn" data-select-car="cts">Wash This Car</button>
+        </div>
+
+        <div class="car-card locked" data-car="z06" id="card-z06">
+          <div class="car-card-top">
+            <span class="car-tier gold">LEVEL 2 &bull; INSIDE GARAGE</span>
+            <span class="car-status locked-badge" id="status-z06">LOCKED</span>
+          </div>
+          <h3>Corvette Z06</h3>
+          <p class="car-spec">Carbon Flash Black &bull; 670 HP Flat-Plane V8</p>
+          <div class="car-meta">
+            <span id="meta-z06">Complete a full wash on the 2025 Cadillac CTS to level up &amp; open the garage!</span>
+          </div>
+          <button class="select-car-btn" data-select-car="z06" disabled>Locked (Level 2)</button>
+        </div>
+      </div>
+
+      <div class="modal-footer-actions">
+        <button id="btn-reapply-dirt" class="secondary-btn">Make Current Car Dirty Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wash Complete / Level Up Modal -->
+  <div id="complete-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-sheet celebration-sheet">
+      <div class="trophy-glow">&#10024;</div>
+      <span class="modal-eyebrow gold-text" id="complete-eyebrow">SHOWROOM FINISH</span>
+      <h2 id="complete-title">Mirror Black Perfection!</h2>
+      <p id="complete-desc" class="complete-desc">
+        Your 2025 Cadillac CTS is spotless! You leveled up to <strong>Level 2</strong> and unlocked the <strong>Black Corvette Z06</strong> waiting inside the garage!
+      </p>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <span class="stat-label">Ceramic Coat</span>
+          <strong class="stat-val" id="stat-shine">100% SiO2</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Dry Method</span>
+          <strong class="stat-val" id="stat-method">Hand &amp; Air</strong>
+        </div>
+        <div class="stat-box">
+          <span class="stat-label">Detailer Level</span>
+          <strong class="stat-val" id="stat-level">LVL 2</strong>
+        </div>
+      </div>
+
+      <div class="celebration-actions">
+        <button id="btn-next-car" class="primary-cta">Roll Out Black Corvette Z06</button>
+        <button id="btn-admire" class="secondary-btn">Admire Shine</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
