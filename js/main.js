@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { createEnvironmentMap } from './textures.js';
 import { buildGarageEnvironment } from './garage.js';
-import { buildCadillacCTS, buildCorvetteZ06 } from './cars.js';
+import { buildCadillacCTS, buildCorvetteStingray } from './cars.js';
 import { CarWashState, WashToolsVisuals } from './washSystem.js';
 import { WashAudio } from './audio.js';
 
@@ -57,12 +57,12 @@ const iconSoundOff = document.getElementById('icon-sound-off');
 // GAME STATE
 // =========================================================
 const DRIVEWAY_POS = new THREE.Vector3(0, 0, 2.35);
-const Z06_GARAGE_PARK_POS = new THREE.Vector3(0, 0, -7.45); // Front nose overlaps upper half of floor emblem!
-const CTS_GARAGE_PARK_POS = new THREE.Vector3(0, 0, -8.55); // Parked deeper so emblem is 100% uncovered when Z06 is in driveway!
+const STINGRAY_GARAGE_PARK_POS = new THREE.Vector3(0, 0, -7.45); // Front nose overlaps upper half of floor emblem!
+const CTS_GARAGE_PARK_POS = new THREE.Vector3(0, 0, -8.55); // Parked deeper so emblem is 100% uncovered when Stingray is in driveway!
 
 const state = {
   level: 1,
-  z06Unlocked: false,
+  stingrayUnlocked: false,
   activeCarId: 'cts',
   activeTool: 'foam',
   orbitOnlyMode: false,
@@ -166,14 +166,14 @@ ctsCar.group.position.copy(DRIVEWAY_POS);
 ctsCar.group.rotation.y = 0.06;
 scene.add(ctsCar.group);
 
-const z06Wash = new CarWashState(new THREE.Vector3(2.04, 1.24, 4.72), true);
-const z06Car = buildCorvetteZ06(z06Wash.uniforms);
-z06Car.wash = z06Wash;
-z06Car.group.position.copy(Z06_GARAGE_PARK_POS);
-z06Car.group.rotation.y = 0;
-scene.add(z06Car.group);
+const stingrayWash = new CarWashState(new THREE.Vector3(1.98, 1.24, 4.66), true);
+const stingrayCar = buildCorvetteStingray(stingrayWash.uniforms);
+stingrayCar.wash = stingrayWash;
+stingrayCar.group.position.copy(STINGRAY_GARAGE_PARK_POS);
+stingrayCar.group.rotation.y = 0;
+scene.add(stingrayCar.group);
 
-const cars = { cts: ctsCar, z06: z06Car };
+const cars = { cts: ctsCar, stingray: stingrayCar };
 const toolsVisuals = new WashToolsVisuals(scene);
 const audio = new WashAudio();
 
@@ -345,35 +345,35 @@ btnAudio.addEventListener('click', () => {
 
 function refreshGarageModalUI() {
   const cardCts = document.getElementById('card-cts');
-  const cardZ06 = document.getElementById('card-z06');
+  const cardStingray = document.getElementById('card-stingray');
   const statusCts = document.getElementById('status-cts');
-  const statusZ06 = document.getElementById('status-z06');
+  const statusStingray = document.getElementById('status-stingray');
   const metaCts = document.getElementById('meta-cts');
-  const metaZ06 = document.getElementById('meta-z06');
+  const metaStingray = document.getElementById('meta-stingray');
   const btnCts = cardCts.querySelector('.select-car-btn');
-  const btnZ06 = cardZ06.querySelector('.select-car-btn');
+  const btnStingray = cardStingray.querySelector('.select-car-btn');
 
   cardCts.classList.toggle('selected', state.activeCarId === 'cts');
-  cardZ06.classList.toggle('selected', state.activeCarId === 'z06');
-  cardZ06.classList.toggle('locked', !state.z06Unlocked);
+  cardStingray.classList.toggle('selected', state.activeCarId === 'stingray');
+  cardStingray.classList.toggle('locked', !state.stingrayUnlocked);
 
   statusCts.textContent = state.activeCarId === 'cts' ? 'ON DRIVEWAY' : 'IN GARAGE';
   metaCts.textContent = ctsCar.wash.completed ? 'Showroom Mirror Clean!' : 'Ready to Wash';
   btnCts.textContent = state.activeCarId === 'cts' ? 'Currently Washing' : 'Roll Out Cadillac CTS';
 
-  if (state.z06Unlocked) {
-    statusZ06.textContent = state.activeCarId === 'z06' ? 'ON DRIVEWAY' : 'UNLOCKED';
-    statusZ06.className = 'car-status unlocked';
-    metaZ06.textContent = z06Car.wash.completed
+  if (state.stingrayUnlocked) {
+    statusStingray.textContent = state.activeCarId === 'stingray' ? 'ON DRIVEWAY' : 'UNLOCKED';
+    statusStingray.className = 'car-status unlocked';
+    metaStingray.textContent = stingrayCar.wash.completed
       ? 'Showroom Mirror Clean! Re-dirty anytime to wash again.'
       : 'Unlocked! Roll out from the garage to wash.';
-    btnZ06.disabled = false;
-    btnZ06.textContent = state.activeCarId === 'z06' ? 'Currently Washing' : 'Roll Out Corvette Z06';
+    btnStingray.disabled = false;
+    btnStingray.textContent = state.activeCarId === 'stingray' ? 'Currently Washing' : 'Roll Out 2020 Stingray';
   } else {
-    statusZ06.textContent = 'LOCKED';
-    statusZ06.className = 'car-status locked-badge';
-    btnZ06.disabled = true;
-    btnZ06.textContent = 'Locked (Wash Cadillac CTS First)';
+    statusStingray.textContent = 'LOCKED';
+    statusStingray.className = 'car-status locked-badge';
+    btnStingray.disabled = true;
+    btnStingray.textContent = 'Locked (Wash Cadillac CTS First)';
   }
 }
 
@@ -393,7 +393,7 @@ garageModal.addEventListener('click', (e) => {
 document.querySelectorAll('.select-car-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     const targetId = btn.dataset.selectCar;
-    if (targetId === 'z06' && !state.z06Unlocked) return;
+    if (targetId === 'stingray' && !state.stingrayUnlocked) return;
     garageModal.classList.add('hidden');
     if (targetId !== state.activeCarId) {
       startCarSwap(targetId);
@@ -421,8 +421,8 @@ btnAdmire.addEventListener('click', () => {
 
 btnNextCar.addEventListener('click', () => {
   completeModal.classList.add('hidden');
-  if (state.activeCarId === 'cts' && state.z06Unlocked) {
-    startCarSwap('z06');
+  if (state.activeCarId === 'cts' && state.stingrayUnlocked) {
+    startCarSwap('stingray');
   } else {
     // Re-wash current car
     const car = getActiveCar();
@@ -459,8 +459,8 @@ function updateCarSwap(dt) {
 
   const fromCar = cars[state.swapFromId];
   const toCar = cars[state.swapToId];
-  const fromParkPos = state.swapFromId === 'z06' ? Z06_GARAGE_PARK_POS : CTS_GARAGE_PARK_POS;
-  const toParkPos = state.swapToId === 'z06' ? Z06_GARAGE_PARK_POS : CTS_GARAGE_PARK_POS;
+  const fromParkPos = state.swapFromId === 'stingray' ? STINGRAY_GARAGE_PARK_POS : CTS_GARAGE_PARK_POS;
+  const toParkPos = state.swapToId === 'stingray' ? STINGRAY_GARAGE_PARK_POS : CTS_GARAGE_PARK_POS;
   const duration = 2.4;
   const t = Math.min(1, state.swapTime / duration);
 
@@ -566,17 +566,17 @@ function updateProgressUI(force = false) {
     statShine.textContent = '100% SiO2';
     statMethod.textContent = methodText;
 
-    if (car.id === 'cts' && !state.z06Unlocked) {
+    if (car.id === 'cts' && !state.stingrayUnlocked) {
       state.level = 2;
-      state.z06Unlocked = true;
+      state.stingrayUnlocked = true;
       hudLevel.textContent = 'LVL 2';
       statLevel.textContent = 'LVL 2';
-      garage.setDoorTarget(1.0); // Open the garage door to reveal the Z06!
+      garage.setDoorTarget(1.0); // Open the garage door to reveal the 2020 Stingray!
 
-      completeTitle.textContent = 'Level Up! Z06 Unlocked!';
+      completeTitle.textContent = 'Level Up! 2020 Stingray Unlocked!';
       completeDesc.innerHTML =
-        'Your <strong>2025 Black Cadillac CTS</strong> is ceramic coated to liquid-glass perfection! The garage door is opening — roll out the <strong>Black Corvette Z06</strong>!';
-      btnNextCar.textContent = 'Roll Out Black Corvette Z06';
+        'Your <strong>2025 Black Cadillac CTS</strong> is ceramic coated to liquid-glass perfection! The garage door is opening — roll out the <strong>2020 Black Corvette Stingray</strong>!';
+      btnNextCar.textContent = 'Roll Out 2020 Corvette Stingray';
     } else {
       statLevel.textContent = `LVL ${state.level}`;
       completeTitle.textContent = 'Ceramic Showroom Perfection!';
